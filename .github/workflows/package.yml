@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Guillermo Marcus
+# SPDX-License-Identifier: MIT
+name: Package extension
+
+# Fires when a GitHub Release is created. If you publish releases straight from
+# a draft, switch this to `[published]` (or add it) so the build still runs.
+on:
+  release:
+    types: [created]
+
+permissions:
+  contents: write # needed to upload the .vsix as a release asset
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      VSIX: git-diff-head-${{ github.event.release.tag_name }}.vsix
+      # Publish steps run only when these secrets are configured.
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run compile
+
+      - name: Set version from tag
+        # Strip a leading "v" (v1.2.3 -> 1.2.3) and write it into package.json.
+        # No-op when there is no tag (e.g. a manual run).
+        run: |
+          if [ -n "$TAG" ]; then
+            VERSION="${TAG#v}"
+            echo "Setting package version to $VERSION (from tag $TAG)"
+            npm version "$VERSION" --no-git-tag-version --allow-same-version
+          fi
+
+      - name: Package VSIX
+        run: npx --yes @vscode/vsce package --out "$VSIX"
+
+      - name: Attach VSIX to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$VSIX" --clobber
+
+      - name: Publish to VS Code Marketplace
+        if: env.VSCE_PAT != ''
+        run: npx --yes @vscode/vsce publish -p "$VSCE_PAT" --packagePath "$VSIX"
+
+      - name: Publish to Open VSX
+        if: env.OVSX_PAT != ''
+        run: npx --yes ovsx publish "$VSIX" -p "$OVSX_PAT"

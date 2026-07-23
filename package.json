@@ -1,0 +1,71 @@
+{
+  "name": "git-diff-head",
+  "displayName": "Git Diff HEAD",
+  "description": "Show git diff HEAD (and HEAD~N) in VS Code's multi-file diff view.",
+  "version": "0.1.0",
+  "publisher": "gmarcus",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gmarcusm/git-diff-head.git"
+  },
+  "homepage": "https://github.com/gmarcusm/git-diff-head#readme",
+  "bugs": {
+    "url": "https://github.com/gmarcusm/git-diff-head/issues"
+  },
+  "keywords": [
+    "git",
+    "diff",
+    "HEAD",
+    "multi-file diff",
+    "scm"
+  ],
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "extensionDependencies": [
+    "vscode.git"
+  ],
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "gitDiffHead.showDiff",
+        "title": "Show Diff (HEAD)",
+        "category": "Git Diff HEAD"
+      },
+      {
+        "command": "gitDiffHead.showDiffN",
+        "title": "Show Diff (HEAD~N…)",
+        "category": "Git Diff HEAD"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "gitDiffHead.showDiff",
+        "key": "ctrl+alt+d",
+        "mac": "cmd+alt+d"
+      },
+      {
+        "command": "gitDiffHead.showDiffN",
+        "key": "ctrl+alt+shift+d",
+        "mac": "cmd+alt+shift+d"
+      }
+    ]
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.4.0"
+  }
+}
