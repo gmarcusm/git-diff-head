@@ -53,11 +53,19 @@ export interface RepositoryState {
   readonly HEAD: { readonly commit?: string; readonly name?: string } | undefined;
   /** Unmerged (conflicted) files. */
   readonly mergeChanges: Change[];
+  readonly indexChanges: Change[];
+  readonly workingTreeChanges: Change[];
+}
+
+export interface RepositoryUIState {
+  /** Whether this repository is the one focused in the Source Control view. */
+  readonly selected: boolean;
 }
 
 export interface Repository {
   readonly rootUri: Uri;
   readonly state: RepositoryState;
+  readonly ui: RepositoryUIState;
 
   getCommit(ref: string): Promise<Commit>;
   /** Refresh `state` from `git status`. */
