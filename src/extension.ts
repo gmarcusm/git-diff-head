@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Guillermo Marcus
 // SPDX-License-Identifier: MIT
 
+import * as os from 'os';
+import * as path from 'path';
 import * as vscode from 'vscode';
 import { Status } from './git';
 import type { API, Commit, GitExtension, Repository } from './git';
@@ -48,18 +50,39 @@ export function deactivate(): void {
   /* nothing to clean up */
 }
 
-/** Build a command handler that asks for a ref (and a target, if not fixed), then opens the diff. */
-function diffCommand(promptRef: RefPrompt, target?: Target): () => Promise<void> {
-  return async () => {
+/**
+ * Build a command handler that asks for a ref (and a target, if not fixed), then opens the diff.
+ * From the Explorer context menu, VS Code passes the clicked resource, which picks the repository.
+ */
+function diffCommand(
+  promptRef: RefPrompt,
+  target?: Target
+): (resource?: unknown) => Promise<void> {
+  return async (resource?: unknown) => {
     const api = await getGitApi();
     if (!api) {
       return;
     }
 
-    const repo = pickRepository(api);
-    if (!repo) {
+    if (api.repositories.length === 0) {
       vscode.window.showErrorMessage('Git Diff HEAD: no Git repository found in this workspace.');
       return;
+    }
+
+    let repo: Repository | undefined;
+    if (resource instanceof vscode.Uri) {
+      repo = innermostRepository(api.repositories, resource);
+      if (!repo) {
+        vscode.window.showErrorMessage(
+          `Git Diff HEAD: ${path.basename(resource.fsPath)} is not inside a Git repository.`
+        );
+        return;
+      }
+    } else {
+      repo = await pickRepository(api);
+      if (!repo) {
+        return;
+      }
     }
 
     const ref = await promptRef(repo);
@@ -198,6 +221,9 @@ async function pickTarget(ref: string): Promise<Target | undefined> {
  */
 async function showDiff(api: API, repo: Repository, ref: string, target: Target): Promise<void> {
   const label = target === 'index' ? `--cached ${ref}` : ref;
+  // With several repositories open, always say which one was diffed.
+  const repoName = api.repositories.length > 1 ? repoLabel(repo) : undefined;
+  const inRepo = repoName ? ` in ${repoName}` : '';
 
   // Pin the diff to the resolved commit so the view stays valid even if the ref
   // moves or disappears (e.g. MERGE_HEAD once the merge is committed).
@@ -206,7 +232,7 @@ async function showDiff(api: API, repo: Repository, ref: string, target: Target)
     hash = (await repo.getCommit(ref)).hash;
   } catch {
     vscode.window.showErrorMessage(
-      `Git Diff HEAD: could not resolve ${ref}. That ref may not exist.`
+      `Git Diff HEAD: could not resolve ${ref}${inRepo}. That ref may not exist.`
     );
     return;
   }
@@ -226,8 +252,8 @@ async function showDiff(api: API, repo: Repository, ref: string, target: Target)
   if (!changes || changes.length === 0) {
     const none =
       target === 'index'
-        ? `Git Diff HEAD: no staged changes since ${ref}.`
-        : `Git Diff HEAD: no changes since ${ref}.`;
+        ? `Git Diff HEAD: no staged changes since ${ref}${inRepo}.`
+        : `Git Diff HEAD: no changes since ${ref}${inRepo}.`;
     vscode.window.showInformationMessage(conflictHint ? `${none} ${conflictHint}` : none);
     return;
   }
@@ -256,7 +282,8 @@ async function showDiff(api: API, repo: Repository, ref: string, target: Target)
   });
 
   try {
-    await vscode.commands.executeCommand('vscode.changes', `Git Diff ${label}`, resources);
+    const title = repoName ? `Git Diff ${label} — ${repoName}` : `Git Diff ${label}`;
+    await vscode.commands.executeCommand('vscode.changes', title, resources);
   } catch {
     vscode.window.showErrorMessage(
       'Git Diff HEAD: failed to open the multi-file diff view. ' +
@@ -317,14 +344,82 @@ async function getGitApi(): Promise<API | undefined> {
   return api;
 }
 
-/** Pick the repository for the active editor, else the only/first repository. */
-function pickRepository(api: API): Repository | undefined {
-  const activeUri = vscode.window.activeTextEditor?.document.uri;
-  if (activeUri) {
-    const repo = api.getRepository(activeUri);
-    if (repo) {
-      return repo;
-    }
+/**
+ * Choose the repository to diff: the active editor's repository if exactly one
+ * repository contains the file, otherwise ask. When the active file is inside
+ * nested repositories (e.g. a submodule), only those are offered.
+ * Returns undefined if the user cancels.
+ *
+ * The Source Control view's selection is not used to decide: VS Code marks a
+ * repository as selected even if the user never picked one.
+ */
+async function pickRepository(api: API): Promise<Repository | undefined> {
+  const repos = api.repositories;
+  if (repos.length <= 1) {
+    return repos[0];
   }
-  return api.repositories[0];
+
+  const activeUri = vscode.window.activeTextEditor?.document.uri;
+  const containing =
+    activeUri && (activeUri.scheme === 'file' || activeUri.scheme === 'git')
+      ? repos.filter((r) => isInside(activeUri.fsPath, r.rootUri.fsPath))
+      : [];
+  if (containing.length === 1) {
+    return containing[0];
+  }
+
+  return quickPickRepository(containing.length > 1 ? containing : repos);
+}
+
+/** The deepest repository containing the resource, e.g. a submodule rather than its parent. */
+function innermostRepository(repos: Repository[], resource: vscode.Uri): Repository | undefined {
+  return repos
+    .filter((r) => isInside(resource.fsPath, r.rootUri.fsPath))
+    .sort((a, b) => b.rootUri.fsPath.length - a.rootUri.fsPath.length)[0];
+}
+
+function isInside(file: string, root: string): boolean {
+  return file === root || file.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+}
+
+/** Number of distinct files with staged, unstaged, or conflicted changes. */
+function changedFileCount(repo: Repository): number {
+  const { indexChanges, workingTreeChanges, mergeChanges } = repo.state;
+  const files = new Set(
+    [...indexChanges, ...workingTreeChanges, ...mergeChanges].map((c) => c.uri.toString())
+  );
+  return files.size;
+}
+
+/** Ask which repository to diff, listing those with uncommitted changes first. */
+async function quickPickRepository(repos: Repository[]): Promise<Repository | undefined> {
+  const home = os.homedir();
+  const items = repos
+    .map((repo, index) => ({ repo, index, changes: changedFileCount(repo) }))
+    .sort((a, b) => b.changes - a.changes || a.index - b.index)
+    .map(({ repo, changes }) => {
+      const dir = path.dirname(repo.rootUri.fsPath);
+      const changeText =
+        changes === 0
+          ? 'No uncommitted changes'
+          : `${changes} file${changes === 1 ? '' : 's'} with uncommitted changes`;
+      return {
+        label: path.basename(repo.rootUri.fsPath),
+        description: dir.startsWith(home) ? `~${dir.slice(home.length)}` : dir,
+        detail: repo.ui.selected ? `${changeText} · selected in Source Control` : changeText,
+        repo
+      };
+    });
+  const picked = await vscode.window.showQuickPick(items, {
+    title: 'Git Diff: repository',
+    placeHolder: 'Which repository?',
+    matchOnDescription: true
+  });
+  return picked?.repo;
+}
+
+/** Short name for a repository, e.g. `sionna-rk/srk_main_2026.w49`. */
+function repoLabel(repo: Repository): string {
+  const root = repo.rootUri.fsPath;
+  return `${path.basename(path.dirname(root))}/${path.basename(root)}`;
 }

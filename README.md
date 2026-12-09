@@ -49,6 +49,31 @@ merge is committed).
 
 Untracked files are not shown, same as the CLI.
 
+### Which repository is diffed
+
+To choose the repository explicitly, right-click a folder or file in the
+Explorer and use the **Git Diff HEAD** submenu. The commands there diff the
+repository containing what you clicked, so with several worktrees side by side
+you can right-click a worktree's root folder. If you click inside a submodule,
+the submodule is used. VS Code doesn't let extensions see the Explorer
+selection, so selecting a folder and then using a keybinding does not work.
+
+From the Command Palette or a keybinding, with several repositories open
+(multiple folders, worktrees, or submodules), the commands pick one this way:
+
+- If the active editor's file belongs to exactly one repository, that one is
+  used.
+- Otherwise you are asked, with repositories that have uncommitted changes
+  listed first. If the active file is inside nested repositories (such as a
+  submodule inside a worktree), only those are offered.
+
+The Source Control view's selection is shown in the picker but not used on its
+own, because VS Code marks a repository as selected even if you never chose
+one.
+
+The diff title then names the repository, e.g.
+`Git Diff HEAD — <repo>/<worktree-name>`.
+
 ## Requirements
 
 - VS Code 1.85 or newer (for the multi-file diff editor).

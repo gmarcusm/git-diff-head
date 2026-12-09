@@ -65,6 +65,46 @@
         "category": "Git Diff HEAD"
       }
     ],
+    "submenus": [
+      {
+        "id": "gitDiffHead.explorerMenu",
+        "label": "Git Diff HEAD"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "submenu": "gitDiffHead.explorerMenu",
+          "group": "3_compare"
+        }
+      ],
+      "gitDiffHead.explorerMenu": [
+        {
+          "command": "gitDiffHead.showDiff",
+          "group": "1_head@1"
+        },
+        {
+          "command": "gitDiffHead.showStagedDiff",
+          "group": "1_head@2"
+        },
+        {
+          "command": "gitDiffHead.showDiffN",
+          "group": "2_headN@1"
+        },
+        {
+          "command": "gitDiffHead.showStagedDiffN",
+          "group": "2_headN@2"
+        },
+        {
+          "command": "gitDiffHead.showDiffSpecialHead",
+          "group": "3_other@1"
+        },
+        {
+          "command": "gitDiffHead.showDiffPick",
+          "group": "3_other@2"
+        }
+      ]
+    },
     "keybindings": [
       {
         "command": "gitDiffHead.showDiff",
