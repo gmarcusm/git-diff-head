@@ -405,7 +405,7 @@ async function quickPickRepository(repos: Repository[]): Promise<Repository | un
           : `${changes} file${changes === 1 ? '' : 's'} with uncommitted changes`;
       return {
         label: path.basename(repo.rootUri.fsPath),
-        description: dir.startsWith(home) ? `~${dir.slice(home.length)}` : dir,
+        description: isInside(dir, home) ? `~${dir.slice(home.length)}` : dir,
         detail: repo.ui.selected ? `${changeText} · selected in Source Control` : changeText,
         repo
       };
