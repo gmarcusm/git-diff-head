@@ -2,7 +2,7 @@
   "name": "git-diff-head",
   "displayName": "Git Diff HEAD",
   "description": "Show git diff HEAD, HEAD~N, MERGE_HEAD and other refs, including --cached/--staged, in VS Code's multi-file diff view.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "gmarcus",
   "license": "MIT",
   "repository": {
