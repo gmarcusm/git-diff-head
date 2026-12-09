@@ -8,7 +8,9 @@ SPDX-License-Identifier: MIT
 A minimal VS Code extension that shows the equivalent of CLI `git diff HEAD` —
 your staged and unstaged edits (tracked files only) — in VS Code's native
 **multi-file diff editor**, with its built-in file-to-file and change-to-change
-navigation. A second command reaches further back with `git diff HEAD~N`.
+navigation. Other commands reach further back with `git diff HEAD~N`, compare
+against special refs such as `MERGE_HEAD`, or show only staged changes like
+`git diff --cached`.
 
 It relies entirely on the built-in Git extension (`vscode.git`) and has **no
 runtime dependencies**.
@@ -22,6 +24,27 @@ runtime dependencies**.
   `HEAD~N` against your working tree (e.g. `N=1` is `git diff HEAD~`), so it
   also includes the last `N` commits along with your uncommitted changes.
   Keybinding: `Ctrl+Alt+Shift+D` (macOS: `Cmd+Alt+Shift+D`).
+- **Git Diff HEAD: Show Staged Diff (HEAD)** — compares `HEAD` against the
+  index, like `git diff --cached` (`--staged` is the same option). Unstaged
+  edits are not included.
+- **Git Diff HEAD: Show Staged Diff (HEAD~N…)** — prompts for `N` and runs the
+  equivalent of `git diff --cached HEAD~N`.
+- **Git Diff HEAD: Show Diff (MERGE_HEAD, ORIG_HEAD…)** — picks one of the
+  special refs git writes during merges, resets, fetches, cherry-picks, reverts
+  and rebases (`MERGE_HEAD`, `ORIG_HEAD`, `FETCH_HEAD`, `CHERRY_PICK_HEAD`,
+  `REVERT_HEAD`, `REBASE_HEAD`) and compares it against your working tree. Only
+  the refs that currently exist are offered.
+- **Git Diff HEAD: Show Diff…** — the general form. First pick the base ref:
+  `HEAD`, `HEAD~N…`, any existing special HEAD, or **Custom ref…** (any branch,
+  tag, SHA or revision such as `origin/main`). Then choose **Working tree**
+  (`git diff REF`) or **Staged** (`git diff --cached REF`).
+
+The new commands have no default keybindings; bind them under
+**Preferences: Open Keyboard Shortcuts** if you use them often.
+
+The ref is resolved to a commit when the diff opens, so the view keeps working
+even if the ref later moves or disappears (for example, `MERGE_HEAD` after the
+merge is committed).
 
 Untracked files are not shown, same as the CLI.
 

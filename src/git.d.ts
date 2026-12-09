@@ -62,6 +62,7 @@ export interface Repository {
   diffWithHEAD(): Promise<Change[]>;
   diffWith(ref: string): Promise<Change[]>;
   diffWith(ref: string, path: string): Promise<string>;
+  diffIndexWith(ref: string): Promise<Change[]>;
   diffBetween(ref1: string, ref2: string): Promise<Change[]>;
   diffBetween(ref1: string, ref2: string, path: string): Promise<string>;
 
