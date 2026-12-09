@@ -378,8 +378,21 @@ function innermostRepository(repos: Repository[], resource: vscode.Uri): Reposit
     .sort((a, b) => b.rootUri.fsPath.length - a.rootUri.fsPath.length)[0];
 }
 
+// Same rule as the Git extension: paths are case-insensitive on macOS and Windows.
+const caseInsensitivePaths = process.platform === 'darwin' || process.platform === 'win32';
+
+function normalizePath(p: string): string {
+  const normalized = path.normalize(caseInsensitivePaths ? p.toLowerCase() : p);
+  return normalized.length > 1 && normalized.endsWith(path.sep)
+    ? normalized.slice(0, -1)
+    : normalized;
+}
+
+/** Whether `file` is `root` or inside it. */
 function isInside(file: string, root: string): boolean {
-  return file === root || file.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+  const f = normalizePath(file);
+  const r = normalizePath(root);
+  return f === r || f.startsWith(r.endsWith(path.sep) ? r : r + path.sep);
 }
 
 /** Number of distinct files with staged, unstaged, or conflicted changes. */
