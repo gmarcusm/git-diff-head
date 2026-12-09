@@ -219,13 +219,21 @@ async function showDiff(api: API, repo: Repository, ref: string, target: Target)
     return;
   }
 
+  // `git diff --cached` lists unmerged paths, but the Git extension's index diff
+  // drops them (they have no single staged version), so point them out instead.
+  const conflictHint = target === 'index' ? await conflictedFilesHint(repo) : undefined;
+
   if (!changes || changes.length === 0) {
-    vscode.window.showInformationMessage(
+    const none =
       target === 'index'
         ? `Git Diff HEAD: no staged changes since ${ref}.`
-        : `Git Diff HEAD: no changes since ${ref}.`
-    );
+        : `Git Diff HEAD: no changes since ${ref}.`;
+    vscode.window.showInformationMessage(conflictHint ? `${none} ${conflictHint}` : none);
     return;
+  }
+
+  if (conflictHint) {
+    vscode.window.showInformationMessage(`Git Diff HEAD: ${conflictHint}`);
   }
 
   // vscode.changes expects [labelUri, originalUri (left), modifiedUri (right)].
@@ -255,6 +263,23 @@ async function showDiff(api: API, repo: Repository, ref: string, target: Target)
         'This feature needs VS Code 1.85 or newer.'
     );
   }
+}
+
+/** Describe the conflicted files a staged diff leaves out, or undefined if there are none. */
+async function conflictedFilesHint(repo: Repository): Promise<string | undefined> {
+  try {
+    await repo.status();
+  } catch {
+    // Fall back to the last known state.
+  }
+  const n = repo.state.mergeChanges.length;
+  if (n === 0) {
+    return undefined;
+  }
+  return (
+    `${n} conflicted file${n === 1 ? ' is' : 's are'} not shown; ` +
+    'resolve and stage them to include them in the staged diff.'
+  );
 }
 
 /** Resolve the Git extension API, waiting for it to finish initializing if needed. */

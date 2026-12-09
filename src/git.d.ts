@@ -51,6 +51,8 @@ export interface Commit {
 
 export interface RepositoryState {
   readonly HEAD: { readonly commit?: string; readonly name?: string } | undefined;
+  /** Unmerged (conflicted) files. */
+  readonly mergeChanges: Change[];
 }
 
 export interface Repository {
@@ -58,6 +60,8 @@ export interface Repository {
   readonly state: RepositoryState;
 
   getCommit(ref: string): Promise<Commit>;
+  /** Refresh `state` from `git status`. */
+  status(): Promise<void>;
 
   diffWithHEAD(): Promise<Change[]>;
   diffWith(ref: string): Promise<Change[]>;

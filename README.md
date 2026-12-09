@@ -26,7 +26,8 @@ runtime dependencies**.
   Keybinding: `Ctrl+Alt+Shift+D` (macOS: `Cmd+Alt+Shift+D`).
 - **Git Diff HEAD: Show Staged Diff (HEAD)** — compares `HEAD` against the
   index, like `git diff --cached` (`--staged` is the same option). Unstaged
-  edits are not included.
+  edits are not included. During a merge conflict, conflicted files have no
+  staged version yet, so they are left out and a notification says how many.
 - **Git Diff HEAD: Show Staged Diff (HEAD~N…)** — prompts for `N` and runs the
   equivalent of `git diff --cached HEAD~N`.
 - **Git Diff HEAD: Show Diff (MERGE_HEAD, ORIG_HEAD…)** — picks one of the
